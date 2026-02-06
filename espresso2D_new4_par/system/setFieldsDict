@@ -1,0 +1,66 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|   \\  /   O peration     | Website:  www.openfoam.com                      |
+|    \\/    A nd           | Version:  v10                                   |
+|     \\/     M anipulation |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFieldsDict;
+}
+
+defaultFieldValues
+(
+    volScalarFieldValue region 0
+
+);
+
+regions
+(
+    // 1. Top plate (x = 0.042-0.044 m)
+    boxToCell
+    {
+        box (0.042 0 -0.002) (0.044 0.0265 0.002);
+        fieldValues
+        (
+            volScalarFieldValue region 1
+        );
+    }
+
+    // 2. Fluid region (x = 0.020-0.042 m)
+    boxToCell
+    {
+        box (0.020  0 -0.0001) (0.042 0.0265 0.0001);
+        fieldValues
+        (
+            volScalarFieldValue region 0
+
+        );
+    }
+
+    // 3. COFFEE BED: Porosity decreases with x
+    boxToCell
+    {
+        box (0.002000 0.0 -0.002) (0.020000 0.0265 0.002);
+        fieldValues
+        (
+            volScalarFieldValue region 3
+
+        );
+    }
+
+    // 4. Bottom plate (x = 0-0.002 m)
+    boxToCell
+    {
+        box (0 0 -0.002) (0.002  0.0265 0.002);
+        fieldValues
+        (
+            volScalarFieldValue region 1
+
+        );
+    }
+);

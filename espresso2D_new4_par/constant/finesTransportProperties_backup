@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      finesTransportProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+finesTransport
+{
+    // -------------------------------
+    // Fines transport coefficients
+    // -------------------------------
+    //Df              1e-10;          // Diffusion coefficient [m²/s]
+    kd              1000;           // Deposition coefficient [1/m]
+    ke              10;             // Erosion coefficient [1/m]
+    gammaDep        0.001;          // Volume occupied per kg of deposited fines [m³/kg]
+    
+    // -------------------------------
+    // Initial porous bed properties
+    // -------------------------------
+    porosity0       0.4;            // Initial coffee bed porosity [-]
+    //    k0              1e-11;          // Initial coffee bed permeability [m²]
+    dp              300e-6;         // Coffee particle diameter for Ergun equation [m]
+    df              10e-6;          // Fines particle diameter [m]
+    
+    // -------------------------------
+    // Erosion criteria
+    // -------------------------------
+    tauCritical     0.1;            // Critical shear stress for erosion [Pa]
+    sizeRatioMin    0.1;            // Minimum fines/pore size ratio for erosion [-]
+    
+    // -------------------------------
+    // Fluid and plate properties
+    // -------------------------------
+    fluidPermeability   1e20;       // Very high permeability for fluid regions [m²]
+    platePorosity       0.8;        // Porosity of perforated plates [-]
+    platePermeability   1e-8;       // Permeability of perforated plates [m²]
+    cF                 0.5;         // Forchheimer coefficient for plates [-]
+}

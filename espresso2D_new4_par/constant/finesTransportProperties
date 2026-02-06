@@ -1,0 +1,52 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      finesTransportProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+finesTransport
+{
+// Fines properties
+finesMassFraction    0.05;      // [-] Mass fraction of fines in coffee solids
+initialMobileFraction 0.3;      // [-] Fraction of fines initially mobile
+rhoCoffee           500.0;      // [kg/m³] Bulk density of coffee solids
+rhoFines            500.0;      // [kg/m³] Bulk density of coffee fines
+
+// Transport parameters
+df                  2.0e-5;     // [m] Fines particle diameter
+kd                  100.0;      // [1/m] Deposition coefficient
+ke                  50.0;       // [1/m] Erosion coefficient
+gammaDep            1.0e-4;     // [m³/kg] Deposition volume factor
+
+// Erosion conditions
+tauCritical         1.0;        // [Pa] Critical shear stress for erosion
+sizeRatioMax        0.3;        // [-] Max size ratio (df/dh) for erosion
+swellCoeff          0.1;        // [-] Swelling coefficient for fines
+
+// Porous media properties
+dp                  4.0e-4;     // [m] Coffee particle diameter
+sphericity          0.8;        // [-] Particle sphericity (0-1)
+cF_plate            0.5;        // [-] Forchheimer coefficient for plates
+    
+plateRegion
+{
+    platePorosity        0.4;        // [-] Plate porosity
+    platePermeability    5.0e-9;     // [m²] Plate permeability
+}
+
+coffeeRegion
+{
+    initialPorosity     0.35;   // [-] Initial coffee bed porosity
+    initialPermeability 1.0e-10;// [m²] Initial coffee bed permeability
+}
+}

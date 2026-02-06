@@ -1,0 +1,117 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  10
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+convertToMeters 1e-03;  // 1 unit = 1mm
+
+//- Radius of espresso basket [mm]
+radius 26.5;              // 53mm diameter basket
+
+//- Height of espresso basket [mm]
+height 44;              // 44mm total height
+
+//y #calc "$radius*sin($radHalfAngle)";
+//z #calc "$radius*cos($radHalfAngle)";
+
+
+//- Wedge offset for 5° wedge angle [mm]
+//  Calculated as: radius * tan(2.5°)
+//  2.5° = 0.0436332 radians
+//  tan(0.0436332) = 0.0436619
+//  zOffset = 26.5 * 0.0436619 = 1.15704
+zOffset #calc "26.5*0.0436619";
+mzOffset #calc "-1*$zOffset";
+
+vertices
+(
+
+    (0 0 0)  
+    ($height 0 0)     
+    ($height $radius $mzOffset)
+    (0 $radius $mzOffset)
+    ($height $radius $zOffset)
+    (0 $radius $zOffset)
+);
+
+blocks
+(
+  hex (0 1 2 3 0 1 4 5) (200 120 1) simpleGrading (1 0.2 1)
+ //  hex (0 1 2 3 4 5 6 7) (120 1 60) simpleGrading (1 1 1)
+    // 30 radial cells, 1 wedge cell, 40 vertical cells
+);
+
+
+boundary
+(
+    //  water inlet (shower)
+    inlet
+    {
+        type patch;
+        faces
+        (
+            (0 5 3 0)  
+        );
+    }
+
+    //  espresso outlet 
+    outlet
+    {
+        type patch;
+        faces
+        (
+            (1 4 2 1)  
+        );
+    }
+
+    // Wedge front face
+    side1
+    {
+        type wedge;
+        //neighbourPatch side2;
+        faces
+        (
+            (0 1 2 3)  // Front wedge
+        );
+    }
+
+    // Wedge back face
+    side2
+    {
+        type wedge;
+        //neighbourPatch side1;
+        faces
+        (
+            (0 1 4 5)  // Back wedge
+        );
+    }
+
+    // Cylindrical wall
+    walls
+    {
+        type wall;
+        faces
+        (
+            (3 5 4 2) 
+        );
+    }
+    
+    // Add axis boundary
+    axis
+    {
+        type empty;    // For 2D axisymmetric
+        faces
+        (
+            (0 1 1 0)  // Inner axis surface
+        );
+    }
+);

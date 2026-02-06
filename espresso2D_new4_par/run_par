@@ -1,0 +1,15 @@
+
+#mpirun -np 4 finespimpleFoam -parallel 2>&1 | tee log.parallel
+# Log only time and convergence info (90% smaller files)
+mpirun -np 4 finespimpleFoam -parallel 2>&1 | \
+awk '
+/^Time =/ {time=$0}
+/Courant Number/ {courant=$0}
+/PIMPLE: convergence/ {pimple=$0}
+/^ExecutionTime/ {print time; print courant; print pimple; print $0; print "---"}' | \
+tee -a log.minimal
+
+
+
+
+
