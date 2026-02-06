@@ -1,0 +1,119 @@
+// Replace with this parallel-safe version:
+{
+    if (runTime.outputTime())
+    {
+        const char separator = '\t';
+        const word fileName = "coffeeExtractionData.tsv";
+      
+        // Calculate ALL values with proper reduction
+        // 1. Flow rate
+        scalar flowRate = 0.0;
+        label outletPatchID = mesh.boundaryMesh().findPatchID("outlet");
+        if (outletPatchID != -1)
+        {
+            const surfaceScalarField::Boundary& phiBf = phi.boundaryField();
+            flowRate = gSum(phiBf[outletPatchID]);
+        }
+        reduce(flowRate, sumOp<scalar>());
+        
+        // 2. Coffee region averages
+        scalar coffeeVolume = 0.0;
+        scalar sumPorosity = 0.0;
+        scalar sumPermeability = 0.0;
+        
+        forAll(mesh.C(), celli)
+        {
+            if (region[celli] == REGION_COFFEE)
+            {
+                scalar cellVol = mesh.V()[celli];
+                coffeeVolume += cellVol;
+                sumPorosity += porosity[celli] * cellVol;
+                sumPermeability += permeability[celli] * cellVol;
+            }
+        }
+        reduce(coffeeVolume, sumOp<scalar>());
+        reduce(sumPorosity, sumOp<scalar>());
+        reduce(sumPermeability, sumOp<scalar>());
+        
+        scalar avgPorosity = (coffeeVolume > SMALL) ? sumPorosity / coffeeVolume : 0.0;
+        scalar avgPermeability = (coffeeVolume > SMALL) ? sumPermeability / coffeeVolume : 0.0;
+        
+        // 3. Fines masses with reduction
+        scalar finesInSystem = fvc::domainIntegrate(C).value();
+        reduce(finesInSystem, sumOp<scalar>());
+        
+        scalar finesExited = totalFinesOut;
+        reduce(finesExited, sumOp<scalar>());
+        
+        // 4. Deposition/erosion rates
+        scalar totalDepositionRate = 0.0;
+        scalar totalErosionRate = 0.0;
+        
+        if (mesh.foundObject<volScalarField>("depositionRate") && 
+            mesh.foundObject<volScalarField>("erosionRate"))
+        {
+            const volScalarField& depRate = mesh.lookupObject<volScalarField>("depositionRate");
+            const volScalarField& eroRate = mesh.lookupObject<volScalarField>("erosionRate");
+            
+            totalDepositionRate = fvc::domainIntegrate(depRate).value();
+            totalErosionRate = fvc::domainIntegrate(eroRate).value();
+            
+            reduce(totalDepositionRate, sumOp<scalar>());
+            reduce(totalErosionRate, sumOp<scalar>());
+        }
+        
+        scalar deRatio = 0.0;
+        if (totalErosionRate > SMALL)
+        {
+            deRatio = totalDepositionRate / totalErosionRate;
+        }
+        else if (totalDepositionRate > SMALL)
+        {
+            deRatio = 9999.0;
+        }
+        
+        // 5. Mass error
+        scalar massError = massConservationErrorGlobal;
+        reduce(massError, sumOp<scalar>());
+        
+        // 6. ONLY master writes to file
+        if (Pstream::master())
+        {
+            static bool headerWritten = false;
+            OFstream tableFile
+            (
+                runTime.path()/fileName,
+                IOstream::ASCII,
+                IOstream::currentVersion,
+                IOstream::UNCOMPRESSED,
+                true
+            );
+            
+            if (!headerWritten)
+            {
+                tableFile << "Time[s]" << separator
+                          << "FlowRate[m3/s]" << separator
+                          << "FinesInSystem[kg]" << separator
+                          << "FinesExited[kg]" << separator
+                          << "InitialMass[kg]" << separator
+                          << "AvgPorosity" << separator
+                          << "AvgPermeability[m2]" << separator
+                          << "MassBalanceError[%]" << separator
+                          << "DepositionErosionRatio"
+                          << endl;
+                headerWritten = true;
+            }
+            
+            tableFile << runTime.value() << separator
+                      << flowRate << separator
+                      << finesInSystem << separator
+                      << finesExited << separator
+                      << initialTotalMass << separator
+                      << avgPorosity << separator
+                      << avgPermeability << separator
+                      << massError << separator
+                      << deRatio << endl;
+        }
+    }
+}
+

@@ -1,0 +1,3 @@
+finespimpleFoam.C
+
+EXE = $(FOAM_APPBIN)/finespimpleFoam
