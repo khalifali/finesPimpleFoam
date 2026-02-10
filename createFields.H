@@ -213,7 +213,7 @@ volScalarField maxPorosity
         "maxPorosity",
         runTime.timeName(),
         mesh,
-        IOobject::NO_READ,
+        IOobject::READ_IF_PRESENT,
         IOobject::AUTO_WRITE
     ),
     mesh,
@@ -231,7 +231,7 @@ volScalarField dp_eff
         "dp_eff",
         runTime.timeName(),
         mesh,
-        IOobject::NO_READ,
+        IOobject::READ_IF_PRESENT,
         IOobject::AUTO_WRITE
     ),
     mesh,
@@ -241,7 +241,15 @@ volScalarField dp_eff
 // ============================================================
 // Initialize fields based on region
 // ============================================================
-Info<< "Initializing porosity, permeability, and fines fields" << endl;
+// These fields are created DURING simulation in CEqn.H
+bool hasRuntimeFields = 
+    exists(runTime.timePath()/"depositionRate") ||
+  exists(runTime.timePath()/"erosionRate");
+
+bool firstRun = !hasRuntimeFields;
+Info << (firstRun ? "First run" : "Restart: runtime fields exist") << endl;
+
+//Info<< "Initializing porosity, permeability, and fines fields" << endl;
 
 scalar totalCoffeeVolume = 0.0;
 scalar totalFinesMass = 0.0;
@@ -269,52 +277,131 @@ forAll(mesh.C(), celli)
         maxPorosity[celli] = platePorosity.value();
         dp_eff[celli] = dp.value();
     }
-    else if (reg == REGION_COFFEE)
-    {
-        // Calculate TRUE maximum porosity (without fines)
-        // ε_max = 1 - (coarse coffee solids volume fraction)
-        // coarse solids fraction = (1 - ε_initial) × (1 - f_fines)
-        scalar coarseFraction = (1.0 - initialPorosity.value()) * 
-                                (1.0 - finesMassFraction.value());
-        maxPorosity[celli] = 1.0 - coarseFraction;  // ≈ 0.3825
+
+else if (reg == REGION_COFFEE)                                                                                                                        
+{                                                                                                                                                     
+    if (firstRun)                                                                                                                                     
+    {                                                                                                                                                 
+        // FIRST RUN ONLY: Calculate reference state and initial values                                                                              
         
-        // Use MEASURED initial porosity (0.35)
-        porosity[celli] = initialPorosity.value();
-        permeability[celli] = initialPermeability.value();
-        dp_eff[celli] = dp.value();
+        // Calculate TRUE maximum porosity (without fines)                                                                                            
+        // ε_max = 1 - (coarse coffee solids volume fraction)                                                                                         
+        // coarse solids fraction = (1 - ε_initial) × (1 - f_fines)                                                                                   
+        scalar coarseFraction = (1.0 - initialPorosity.value()) *                                                                                     
+                                (1.0 - finesMassFraction.value());                                                                                    
+        maxPorosity[celli] = 1.0 - coarseFraction;  // ≈ 0.3825                                                                                       
         
-        // Initialize fines in coffee region
-        scalar coffeeMass = rhoCoffee.value() * (1.0 - initialPorosity.value()) * cellVolume;
-        scalar cellTotalFinesMass = coffeeMass * finesMassFraction.value();
-        scalar mobileFinesMass = cellTotalFinesMass * initialMobileFraction.value();
-        scalar depositedFinesMass = cellTotalFinesMass * (1.0 - initialMobileFraction.value());
+        // Use MEASURED initial porosity (0.35)                                                                                                       
+        porosity[celli] = initialPorosity.value();                                                                                                    
+        permeability[celli] = initialPermeability.value();                                                                                            
+        dp_eff[celli] = dp.value();                                                                                                                   
         
-        Cmobile[celli] = mobileFinesMass / cellVolume;
-        Cdeposited[celli] = depositedFinesMass / cellVolume;
-        C[celli] = Cmobile[celli] + Cdeposited[celli];
+        // Initialize fines in coffee region                                                                                                          
+        scalar coffeeMass = rhoCoffee.value() * (1.0 - initialPorosity.value()) * cellVolume;                                                         
+        scalar cellTotalFinesMass = coffeeMass * finesMassFraction.value();                                                                           
+        scalar mobileFinesMass = cellTotalFinesMass * initialMobileFraction.value();                                                                  
+        scalar depositedFinesMass = cellTotalFinesMass * (1.0 - initialMobileFraction.value());                                                       
         
-        // Check consistency between initial porosity and maxPorosity
-        scalar depositedVolume = Cdeposited[celli] * cellVolume / rhoFines.value();
-        scalar mobileVolume = Cmobile[celli] * cellVolume / rhoFines.value();
-        scalar calculatedPorosity = maxPorosity[celli] 
-                                  - depositedVolume / cellVolume
-                                  - swellCoeff.value() * mobileVolume / cellVolume;
+        Cmobile[celli] = mobileFinesMass / cellVolume;                                                                                                
+        Cdeposited[celli] = depositedFinesMass / cellVolume;                                                                                          
+        C[celli] = Cmobile[celli] + Cdeposited[celli];                                                                                                
         
-        // They should match (within rounding)
-        if (abs(porosity[celli] - calculatedPorosity) > 1e-6)
-        {
-            WarningInFunction
-                << "Porosity inconsistency in cell " << celli 
-                << ": measured=" << porosity[celli]
-                << ", calculated=" << calculatedPorosity 
-                << ", maxPorosity=" << maxPorosity[celli]
-                << ", depositedFines=" << Cdeposited[celli]
-                << ", mobileFines=" << Cmobile[celli] << endl;
-        }
+        // Check consistency between initial porosity and maxPorosity                                                                                 
+        scalar depositedVolume = Cdeposited[celli] * cellVolume / rhoFines.value();                                                                   
+        scalar mobileVolume = Cmobile[celli] * cellVolume / rhoFines.value();                                                                         
+        scalar calculatedPorosity = maxPorosity[celli]                                                                                                
+                                  - depositedVolume / cellVolume                                                                                      
+                                  - swellCoeff.value() * mobileVolume / cellVolume;                                                                   
         
-        totalCoffeeVolume += cellVolume;
-        totalFinesMass += cellTotalFinesMass;
-    }
+        // They should match (within rounding)                                                                                                        
+        if (abs(porosity[celli] - calculatedPorosity) > 1e-6)                                                                                         
+        {                                                                                                                                             
+            WarningInFunction                                                                                                                         
+                << "Porosity inconsistency in cell " << celli                                                                                         
+                << ": measured=" << porosity[celli]                                                                                                   
+                << ", calculated=" << calculatedPorosity                                                                                              
+                << ", maxPorosity=" << maxPorosity[celli]                                                                                             
+                << ", depositedFines=" << Cdeposited[celli]                                                                                           
+                << ", mobileFines=" << Cmobile[celli] << endl;                                                                                        
+        }                                                                                                                                             
+        
+        totalFinesMass += cellTotalFinesMass;                                                                                                         
+    }                                                                                                                                                 
+    else                                                                                                                                              
+    {                                                                                                                                                 
+        // RESTART: All fields (maxPorosity, porosity, permeability, dp_eff,                                                                         
+        // Cmobile, Cdeposited) are already read from files                                                                                          
+        // Just ensure C is consistent                                                                                                                
+        C[celli] = Cmobile[celli] + Cdeposited[celli];                                                                                                
+        
+        // Track current fines mass for statistics                                                                                                    
+        scalar currentFinesMass = (Cmobile[celli] + Cdeposited[celli]) * cellVolume;                                                                  
+        totalFinesMass += currentFinesMass;                                                                                                           
+        
+        // Optional sanity check: Verify maxPorosity is consistent                                                                                    
+        // (It should be, since we're reading it from file with Fix 1)                                                                                
+        scalar coarseFraction = (1.0 - initialPorosity.value()) *                                                                                     
+                                (1.0 - finesMassFraction.value());                                                                                    
+        scalar theoreticalMaxPorosity = 1.0 - coarseFraction;                                                                                         
+        
+        if (abs(maxPorosity[celli] - theoreticalMaxPorosity) > 1e-6)                                                                                  
+        {                                                                                                                                             
+            WarningInFunction                                                                                                                         
+                << "maxPorosity mismatch in cell " << celli                                                                                           
+                << ": stored=" << maxPorosity[celli]                                                                                                  
+                << ", theoretical=" << theoreticalMaxPorosity << endl;                                                                                
+        }                                                                                                                                             
+    }                                                                                                                                                 
+    
+    totalCoffeeVolume += cellVolume;                                                                                                                  
+ }                                                                                                                                                     
+    // else if (reg == REGION_COFFEE)
+    // {
+    //     // Calculate TRUE maximum porosity (without fines)
+    //     // ε_max = 1 - (coarse coffee solids volume fraction)
+    //     // coarse solids fraction = (1 - ε_initial) × (1 - f_fines)
+    //     scalar coarseFraction = (1.0 - initialPorosity.value()) * 
+    //                             (1.0 - finesMassFraction.value());
+    //     maxPorosity[celli] = 1.0 - coarseFraction;  // ≈ 0.3825
+
+ 
+    //     // Use MEASURED initial porosity (0.35)
+    //     porosity[celli] = initialPorosity.value();
+    //     permeability[celli] = initialPermeability.value();
+    //     dp_eff[celli] = dp.value();
+        
+    //     // Initialize fines in coffee region
+    //     scalar coffeeMass = rhoCoffee.value() * (1.0 - initialPorosity.value()) * cellVolume;
+    //     scalar cellTotalFinesMass = coffeeMass * finesMassFraction.value();
+    //     scalar mobileFinesMass = cellTotalFinesMass * initialMobileFraction.value();
+    //     scalar depositedFinesMass = cellTotalFinesMass * (1.0 - initialMobileFraction.value());
+        
+    //     Cmobile[celli] = mobileFinesMass / cellVolume;
+    //     Cdeposited[celli] = depositedFinesMass / cellVolume;
+    //     C[celli] = Cmobile[celli] + Cdeposited[celli];
+        
+    //     // Check consistency between initial porosity and maxPorosity
+    //     scalar depositedVolume = Cdeposited[celli] * cellVolume / rhoFines.value();
+    //     scalar mobileVolume = Cmobile[celli] * cellVolume / rhoFines.value();
+    //     scalar calculatedPorosity = maxPorosity[celli] 
+    //                               - depositedVolume / cellVolume
+    //                               - swellCoeff.value() * mobileVolume / cellVolume;
+        
+    //     // They should match (within rounding)
+    //     if (abs(porosity[celli] - calculatedPorosity) > 1e-6)
+    //     {
+    //         WarningInFunction
+    //             << "Porosity inconsistency in cell " << celli 
+    //             << ": measured=" << porosity[celli]
+    //             << ", calculated=" << calculatedPorosity 
+    //             << ", maxPorosity=" << maxPorosity[celli]
+    //             << ", depositedFines=" << Cdeposited[celli]
+    //             << ", mobileFines=" << Cmobile[celli] << endl;
+    //     }
+        
+    //     totalCoffeeVolume += cellVolume;
+    //     totalFinesMass += cellTotalFinesMass;
+    // }
 }
 
 // Calculate statistics with parallel safety

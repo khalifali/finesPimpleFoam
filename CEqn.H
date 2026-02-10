@@ -147,7 +147,8 @@ forAll(mesh.C(), celli)
 // );
 
 // In CEqn.H, update the existing fields instead of creating new ones:                                             
-depositionRate = depositionCoeff * mag(U) * Cmobile;                                                               erosionRate = erosionCoeff * mag(U) * Cdeposited;  
+depositionRate = depositionCoeff * mag(U) * Cmobile;
+erosionRate = erosionCoeff * mag(U) * Cdeposited;  
 
 // Transport equation for mobile fines
 {
